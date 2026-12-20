@@ -2,10 +2,17 @@ from __future__ import annotations
 
 import unittest
 
-from agents.neural_models import graph_arrays, temporal_array
 from scripts.misbot_information import InformationRecord, extract_propagation_features, extract_relation_features
 
+try:
+    import torch  # noqa: F401
+except ModuleNotFoundError:
+    torch = None
+else:
+    from agents.neural_models import graph_arrays, temporal_array
 
+
+@unittest.skipUnless(torch is not None, "requires the optional torch dependency")
 class InformationRecordTests(unittest.TestCase):
     def test_participants_are_deduplicated_across_actions(self) -> None:
         record = InformationRecord(

@@ -1,3 +1,4 @@
+# BotArena
 
 ## 基于异构多智能体协同的社交机器人对抗平台
 
@@ -9,7 +10,7 @@
 
 BotArena 围绕“账号是否具有机器人风险”和“账号传播的信息是否异常”两类任务，构建了行为、文本、关系和传播四个异构智能体。行为智能体采用 CatBoost 分析账号属性与行为统计，文本智能体采用 MacBERT 提取简介及近期发文的上下文语义，关系智能体采用 GraphSAGE 学习互动网络结构，传播智能体采用 GRU 建模互动事件的时间序列。系统进一步综合各智能体的风险概率、置信度和数据覆盖率进行学习型融合，使不同证据能够相互补充，并在数据不完整时给出明确提示。
 
-平台支持 MisBot 数据的离线训练与评测，也能够接入微博公开账号及近期微博进行协同检测。用户输入微博 UID 或公开主页链接后，系统可统一展示账号综合风险、最近微博信息风险、各智能体判断、证据摘要和互动传播图，为分析人员提供可复核的风险线索。当前四个高级模型均已完成训练并接入 `advanced-v2` 运行时；系统定位为辅助研判工具，检测分数不等同于对真实账号身份或信息真伪的最终认定。
+平台支持 MisBot 数据的离线训练与评测，也能够接入微博公开账号及近期微博进行协同检测。用户输入微博 UID 或公开主页链接后，系统可统一展示账号综合风险、最近微博信息风险、各智能体判断、证据摘要和互动传播图，为分析人员提供可复核的风险线索。在作者本地训练环境中，四个高级模型已完成训练并接入 `advanced-v2` 运行时；模型二进制文件和原始数据不随仓库发布。系统定位为辅助研判工具，检测分数不等同于对真实账号身份或信息真伪的最终认定。
 
 > [!IMPORTANT]
 > 本项目发布版本及作品报告不包含 MisBot 原始数据集。复现实验时需要自行从 MisBot 原项目获取数据，并遵守相应许可、引用和使用要求。
@@ -44,25 +45,44 @@ flowchart LR
 
 四个智能体通过统一适配层输出概率、置信度和证据。账号与信息融合器分别学习组合各自的两类证据；输入字段不足时，系统同时降低数据覆盖率，避免把缺失信息直接解释为低风险。
 
-## 快速启动
+## 快速开始（基础检查，无需数据或模型）
 
-当前目录已经存在 `.venv-gpu`、前端依赖和正式模型时，打开两个 PowerShell 窗口。
+以下步骤从全新克隆开始，只需要 Python 3.11 或更高版本。命令按 macOS/Linux 编写；Windows PowerShell 先执行 `.\.venv\Scripts\Activate.ps1` 激活同一个虚拟环境。
 
-窗口一——启动后端：
-
-```powershell
-cd F:\BotArena
-.\.venv-gpu\Scripts\python.exe -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
 ```
 
-窗口二——启动前端：
+没有本地模型工件和可选 PyTorch 时，预期结果是 `OK`，另有 3 项依赖模型、数据或 PyTorch 的测试显示 `skipped`。这些测试没有被删除；相关资源准备好后会自动运行。
 
-```powershell
-cd F:\BotArena\frontend
+启动后端：
+
+```bash
+python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```
+
+在另一个终端检查健康状态：
+
+```bash
+curl http://127.0.0.1:8000/api/health
+# {"status":"ok","service":"BotArena","version":"0.2.0"}
+```
+
+接口文档位于 <http://127.0.0.1:8000/docs>。`/api/detect/*` 和 `/api/demo` 还需要本地模型工件、MisBot 数据或网络访问；未准备这些资源时，上面的基础检查和健康接口仍可运行。
+
+前端是可选验证，需要 Node.js `^20.19.0 || >=22.12.0`：
+
+```bash
+cd frontend
+npm ci
+npm run build
 npm run dev
 ```
 
-浏览器访问 <http://127.0.0.1:5173>。后端健康检查为 <http://127.0.0.1:8000/api/health>，交互式接口文档为 <http://127.0.0.1:8000/docs>。
+浏览器访问 <http://127.0.0.1:5173>。Vite 会把 `/api` 代理到 `http://127.0.0.1:8000`。
 
 ## 主要功能
 
@@ -104,7 +124,9 @@ data/raw/MisBot/
 - Vue 3、Vite、ECharts
 - JSONL、JSON、joblib 文件化存储
 
-当前高级模型环境已在 Windows、Python 3.11.14、PyTorch 2.7.0 + CUDA 12.6、RTX 4060 Laptop GPU、Node.js 24 和 npm 11 下验证。高级环境建议使用 Python 3.11；本文给出的 Windows PyTorch wheel 不适用于 Python 3.13。
+作者的高级模型环境已在 Windows、Python 3.11.14、PyTorch 2.7.0 + CUDA 12.6、RTX 4060 Laptop GPU、Node.js 24 和 npm 11 下验证。高级环境建议使用 Python 3.11；CUDA 12.6 的 cp311 wheel 不适用于 Python 3.13。
+
+基础环境已在 macOS 27.2.1（arm64）、Python 3.13.18、Node.js 24.21.0、npm 11.19.0 下按“快速开始”验证：基础测试通过，后端 `/api/health` 返回 200，前端 `npm run build` 成功。该验证不包括完整高级模型训练。
 
 ## 项目结构
 
@@ -124,9 +146,9 @@ BotArena/
 └─ README.md
 ```
 
-## 环境准备
+## 完整模型环境（可选）
 
-以下命令均在项目根目录执行。建议直接创建 Python 3.11 高级环境，它同时覆盖基线、后端和四个高级智能体：
+上面的基础检查不需要本节。要运行检测接口、`/api/demo` 或重新训练，需要另外准备高级依赖、MisBot 数据与模型工件。以下命令均在项目根目录执行，沿用作者在 Windows + NVIDIA 环境下的验证配置：
 
 ```powershell
 py -3.11 -m venv .venv-gpu
@@ -136,7 +158,7 @@ python -m pip install torch==2.7.0 --index-url https://download.pytorch.org/whl/
 python -m pip install -r requirements-advanced.txt
 ```
 
-第四条命令安装适配 NVIDIA 显卡的 CUDA 12.6 构建。如果 PowerShell 禁止执行激活脚本，后续命令可直接使用 `.\.venv-gpu\Scripts\python.exe`，无需修改执行策略。
+其中 `torch` 命令安装适配 NVIDIA 显卡的 CUDA 12.6 构建。如果 PowerShell 禁止执行激活脚本，后续命令可直接使用 `.\.venv-gpu\Scripts\python.exe`，无需修改执行策略。其他平台可按 PyTorch 官方安装说明选择对应 wheel，再执行 `python -m pip install -r requirements-advanced.txt`。
 
 
 ```powershell
@@ -179,10 +201,10 @@ python -m scripts.profile_information
 | 传播智能体 | GRU | `models/artifacts/propagation_gru.pt` |
 | 信息融合器 | 学习型融合 | `models/artifacts/information_agents_advanced.joblib` |
 
-模型文件是二进制工件，训练指标请查看 `outputs/multiagent_advanced_metrics.json` 和 `outputs/information_advanced_metrics.json`。接口结果中的 `model_version` 为 `advanced-v2`，表示高级模型已成功加载；显示 `baseline-v1` 则表示后端回退到了基线模型。
+模型文件是二进制工件，训练指标请查看 `outputs/multiagent_advanced_metrics.json` 和 `outputs/information_advanced_metrics.json`。接口结果中的 `model_version` 为 `advanced-v2`，表示高级模型已成功加载；显示 `baseline-v1` 则表示后端正在使用基线模型。
 
 > [!WARNING]
-> `models/artifacts/` 和 `outputs/` 默认不会提交到 Git。复制项目到比赛电脑或从 GitHub 重新克隆时，必须单独复制整个 `models/artifacts/`，否则需要重新训练。
+> `models/artifacts/` 和 `outputs/` 默认不会提交到 Git。全新克隆没有高级工件，也没有基线工件；需要先训练并生成工件，或从作者提供的可信位置另取并自行校验。只有高级工件不存在而基线工件存在时，后端才会回退到 `baseline-v1`。
 
 ## 训练模型
 
@@ -212,7 +234,7 @@ python -m experiments.train_advanced_accounts
 python -m experiments.train_advanced_information
 ```
 
-后端检测到高级工件后自动优先加载；高级工件不存在时继续使用逻辑回归基线，保证基本接口仍可运行。
+后端检测到高级工件后自动优先加载；高级工件不存在但基线工件存在时，会使用逻辑回归基线。若两者都不存在，检测接口会因缺少工件而报错；这不影响 `/api/health` 和不依赖工件的基础测试。
 
 模型保存到 `models/artifacts/`，评价指标保存到 `outputs/`。高级模型训练完成后，后端即可执行完整的 `advanced-v2` 协同检测。
 
@@ -227,26 +249,7 @@ python -m experiments.train_advanced_information --limit-per-category 500 --epoc
 
 限制样本得到的指标仅用于调试，不应替代完整实验结果。
 
-## 启动后端
-
-```powershell
-python -m uvicorn backend.app:app --reload --port 8000
-```
-
-- 健康检查：<http://127.0.0.1:8000/api/health>
-- 接口文档：<http://127.0.0.1:8000/docs>
-
-## 启动前端
-
-另开一个 PowerShell 窗口：
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-页面地址：<http://127.0.0.1:5173>。Vite 会将 `/api` 请求代理到 `http://127.0.0.1:8000`。
+## 界面功能
 
 前端采用白色展示主题，包含态势总览和微博协同检测。输入一次微博 UID 后，系统抓取公开账号资料与近期博文，同时输出账号风险、最近微博的信息风险及微博传播行为表征图；表征图支持微博全景和发布关系两个模块切换。微博限制匿名访问时支持使用本人登录会话。
 
@@ -295,22 +298,29 @@ python -m scripts.run_detection_demo
 
 ## 自动化测试
 
-```powershell
+```bash
 python -m unittest discover -s tests -v
 ```
 
-包含 `/api/demo` 的测试需要本地 MisBot 数据和已训练模型。如果只检查服务是否启动，可以访问 `/api/health`。
+在只安装 `requirements.txt` 的干净环境中，预期结果是 `OK`，其中依赖本地模型、MisBot 数据或可选 PyTorch 的测试显示 `skipped`。这些测试会分别检查：
+
+- `/api/demo`：需要本地 MisBot 数据和模型工件；
+- 微博检测 API 的返回结构：需要模型工件（网络请求使用 mock，不访问真实微博）；
+- `tests/test_information.py`：导入 `agents.neural_models` 进行图/时序函数测试，需要可选依赖 PyTorch。
+
+安装高级依赖并准备好相应数据与工件后，再执行同一条命令即可运行这些测试。只检查服务是否启动，可以访问 `/api/health`。
 
 ## 常见问题
 
 | 问题 | 处理方式 |
 | --- | --- |
-| `pnpm` 无法识别 | 项目不要求 pnpm，在 `frontend` 中执行 `npm install` 和 `npm run dev`。 |
+| `pnpm` 无法识别 | 前端使用 npm 和 `frontend/package-lock.json`，在 `frontend` 中执行 `npm ci`；不需要安装 pnpm。 |
 | 微博返回 HTTP 432 | 设置本人登录会话的 `WEIBO_COOKIE` 后重启后端；Cookie 不要提交到仓库。 |
 | 结果显示 `baseline-v1` | 检查 `models/artifacts/` 中五项高级工件是否完整，并从项目根目录启动后端。 |
-| `ModuleNotFoundError: backend` | 先执行 `cd F:\BotArena`，再运行 Uvicorn。 |
+| `ModuleNotFoundError: backend` | 先进入克隆得到的 BotArena 仓库根目录，再运行 Uvicorn。 |
 | `torch.cuda.is_available()` 为 `False` | 检查是否安装了 `cu126` wheel、显卡驱动是否正常，以及当前命令是否使用 `.venv-gpu`。 |
 | 微博信息覆盖率较低 | 评论或关系数据受页面权限限制；账号检测仍可运行，解读时应同时查看覆盖率。 |
+| `FileNotFoundError: ...joblib` 或模型工件缺失 | 干净克隆不包含模型。仅做基础验证可忽略并先运行 `/api/health`；需要检测功能时按“完整模型环境（可选）”“训练模型”准备工件。 |
 
 ## 基线实验结果
 
@@ -341,3 +351,9 @@ python -m unittest discover -s tests -v
 ## 致谢
 
 本项目的数据适配和实验验证基于 MisBot 公开研究数据。数据集的著作权、许可和引用要求归原作者及原项目所有；使用或发表相关成果时，请按照 MisBot 仓库提供的信息正确引用。
+
+## 许可证
+
+本仓库的源代码和文档采用 [MIT License](LICENSE)。
+
+MisBot 原始数据集、第三方预训练模型权重以及微博服务返回的内容不包含在本仓库中，也不因本项目的 MIT 许可证而改变其原有许可和使用条款。使用或再分发这些材料前，请分别确认其权利声明、引用要求和平台条款。
