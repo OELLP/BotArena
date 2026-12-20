@@ -1,13 +1,31 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
 from backend.app import app
 from scripts.misbot_information import InformationRecord
-from scripts.misbot_io import UserRecord
+from scripts.misbot_io import MisBotDataset, UserRecord
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+MODEL_DIR = PROJECT_ROOT / "models" / "artifacts"
+HAS_MODEL_ARTIFACTS = (
+    any(
+        (MODEL_DIR / name).is_file()
+        for name in ("multiagent_advanced.joblib", "multiagent_baselines.joblib")
+    )
+    and any(
+        (MODEL_DIR / name).is_file()
+        for name in ("information_agents_advanced.joblib", "information_agents.joblib")
+    )
+)
+HAS_DEMO_DATA = all(
+    item["exists"] for item in MisBotDataset().validation_report().values()
+)
 
 
 class ApiTests(unittest.TestCase):
@@ -20,6 +38,10 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "ok")
 
+    @unittest.skipUnless(
+        HAS_MODEL_ARTIFACTS and HAS_DEMO_DATA,
+        "requires local BotArena model artifacts and MisBot data",
+    )
     def test_demo_runs_all_four_agents(self) -> None:
         response = self.client.get("/api/demo")
         self.assertEqual(response.status_code, 200)
@@ -41,6 +63,10 @@ class ApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 422)
 
+    @unittest.skipUnless(
+        HAS_MODEL_ARTIFACTS,
+        "requires local BotArena model artifacts",
+    )
     def test_weibo_request_returns_account_and_information_results(self) -> None:
         user = UserRecord("123", ["公开微博"], "简介", [10, 2, 5], [0] * 20, None)
         information = InformationRecord(
